@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Board-compatible service script for MACC (web :12005, api :8010)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+API_DIR="$ROOT/apps/api"
+WEB_DIR="$ROOT/apps/web"
+PID_FILE="$ROOT/.service.pid"
+API_PID_FILE="$ROOT/.api.pid"
+WEB_PID_FILE="$ROOT/.web.pid"
+LOG_FILE="$ROOT/service.log"
+
+mkdir -p "$ROOT/workspaces"
+
+start_api() {
+  if [[ ! -x "$API_DIR/.venv/bin/uvicorn" ]]; then
+    echo "[macc] creating API venv…"
+    python3 -m venv "$API_DIR/.venv"
+    "$API_DIR/.venv/bin/pip" install -q --upgrade pip
+    "$API_DIR/.venv/bin/pip" install -q fastapi 'uvicorn[standard]' 'sqlalchemy[asyncio]' aiosqlite \
+      pydantic pydantic-settings python-dotenv pyyaml sse-starlette httpx
+    "$API_DIR/.venv/bin/pip" install -q -e "$ROOT/packages/mac-protocol"
+    "$API_DIR/.venv/bin/pip" install -q -e "$API_DIR"
+  fi
+  cd "$API_DIR"
+  nohup "$API_DIR/.venv/bin/uvicorn" app.main:app --host 0.0.0.0 --port 8010 \
+    >>"$LOG_FILE" 2>&1 &
+  echo $! >"$API_PID_FILE"
+}
+
+start_web() {
+  if [[ ! -d "$WEB_DIR/node_modules" ]]; then
+    echo "[macc] installing web deps…"
+    (cd "$WEB_DIR" && npm install)
+  fi
+  cd "$WEB_DIR"
+  nohup npx vite --host 0.0.0.0 --port 12005 >>"$LOG_FILE" 2>&1 &
+  echo $! >"$WEB_PID_FILE"
+}
+
+is_listening() {
+  local port="$1"
+  ss -ltn "sport = :$port" 2>/dev/null | grep -q ":$port" || \
+    (command -v lsof >/dev/null && lsof -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1)
+}
+
+cmd_start() {
+  if is_listening 8010; then
+    echo "[macc] API already on :8010"
+  else
+    start_api
+    echo "[macc] API started (pid $(cat "$API_PID_FILE"))"
+  fi
+  if is_listening 12005; then
+    echo "[macc] Web already on :12005"
+  else
+    start_web
+    echo "[macc] Web started (pid $(cat "$WEB_PID_FILE"))"
+  fi
+  echo "$$" >"$PID_FILE"
+  # wait until web responds (board health check)
+  for _ in $(seq 1 60); do
+    if curl -sf "http://127.0.0.1:12005/" >/dev/null 2>&1; then
+      exit 0
+    fi
+    sleep 0.5
+  done
+  echo "[macc] web not ready" >&2
+  exit 1
+}
+
+cmd_stop() {
+  for f in "$WEB_PID_FILE" "$API_PID_FILE" "$PID_FILE"; do
+    if [[ -f "$f" ]]; then
+      kill "$(cat "$f")" 2>/dev/null || true
+      rm -f "$f"
+    fi
+  done
+  # best-effort free ports
+  if command -v fuser >/dev/null; then
+    fuser -k 12005/tcp 2>/dev/null || true
+    fuser -k 8010/tcp 2>/dev/null || true
+  fi
+  echo "[macc] stopped"
+}
+
+cmd_status() {
+  echo -n "api:8010 "; is_listening 8010 && echo up || echo down
+  echo -n "web:12005 "; is_listening 12005 && echo up || echo down
+}
+
+case "${1:-start}" in
+  start) cmd_start ;;
+  stop) cmd_stop ;;
+  status) cmd_status ;;
+  restart) cmd_stop; sleep 1; cmd_start ;;
+  *) echo "usage: $0 {start|stop|status|restart}"; exit 1 ;;
+esac

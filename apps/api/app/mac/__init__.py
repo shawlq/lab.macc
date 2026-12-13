@@ -1,0 +1,1 @@
+"""MAC adapter host."""

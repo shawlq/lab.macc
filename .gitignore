@@ -1,0 +1,111 @@
+# Python bytecode / cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Packaging / build artifacts
+build/
+dist/
+sdist/
+wheels/
+share/python-wheels/
+*.egg
+*.egg-info/
+.eggs/
+*.whl
+MANIFEST
+*.manifest
+*.spec
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Test / type / lint caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.hypothesis/
+.cache/
+.dmypy.json
+dmypy.json
+
+# Node / frontend
+node_modules/
+apps/web/dist/
+apps/web/build/
+*.local
+.npm/
+.yarn/
+.pnpm-store/
+.turbo/
+.vite/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Workspaces (runtime data)
+workspaces/*/
+!workspaces/.gitkeep
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.cursor/
+
+# Coverage / reports
+htmlcov/
+.coverage
+.coverage.*
+coverage/
+coverage.xml
+*.cover
+.nyc_output/
+
+# Logs / temp / runtime
+*.log
+service.log
+.tmp/
+temp/
+tmp/
+*.tmp
+*.temp
+.api.pid
+.web.pid
+.service.pid
+
+# Local DB
+macc.db
+*.db
+*.sqlite
+*.sqlite3
+
+# Compiled / binary leftovers
+*.o
+*.a
+*.lib
+*.dll
+*.dylib
+*.exe
+*.bin
+*.out
+*.pkl
+*.pickle
+*.h5
+*.ckpt
+*.pt
+*.pth
+*.onnx
