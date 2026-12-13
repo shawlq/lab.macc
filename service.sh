@@ -85,8 +85,18 @@ cmd_stop() {
 }
 
 cmd_status() {
-  echo -n "api:8010 "; is_listening 8010 && echo up || echo down
-  echo -n "web:12005 "; is_listening 12005 && echo up || echo down
+  # Board 约定：exit 0 = running，非 0 = stopped（见 board/app/services.py）
+  local api_up=0 web_up=0
+  if is_listening 8010; then api_up=1; fi
+  if is_listening 12005; then web_up=1; fi
+  echo -n "api:8010 "; [[ $api_up -eq 1 ]] && echo up || echo down
+  echo -n "web:12005 "; [[ $web_up -eq 1 ]] && echo up || echo down
+  # 以 Board 注册端口 web:12005 为准；两边都 down 才算 stopped
+  if [[ $web_up -eq 1 ]]; then
+    return 0
+  fi
+  echo "MACC: stopped"
+  return 1
 }
 
 case "${1:-start}" in
