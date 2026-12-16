@@ -72,6 +72,7 @@ export type TaskInfo = {
   assignee_agent_id?: string | null;
   assignee_team_id?: string | null;
   status: string;
+  inputs?: string[];
   outputs?: string[];
 };
 
@@ -109,6 +110,15 @@ export type ClusterSnapshot = {
   extensions?: Record<string, unknown>;
 };
 
+export type SequenceLane = "Main" | "AA" | "SA" | "EA";
+
+export type EventInteraction = {
+  from_lane: SequenceLane | string;
+  to_lane: SequenceLane | string;
+  label: string;
+  artifacts?: string[];
+};
+
 export type EventEnvelope = {
   id: string;
   type: string;
@@ -117,9 +127,28 @@ export type EventEnvelope = {
   team_id?: string | null;
   round_id?: number | string | null;
   task_id?: string | null;
-  payload?: Record<string, unknown>;
+  payload?: Record<string, unknown> & {
+    message?: string;
+    stage?: string;
+    status?: string;
+    interaction?: EventInteraction;
+  };
   source?: string;
 };
+
+export function getEventInteraction(e: EventEnvelope): EventInteraction | null {
+  const raw = e.payload?.interaction;
+  if (!raw || typeof raw !== "object") return null;
+  if (!raw.from_lane || !raw.to_lane || !raw.label) return null;
+  return {
+    from_lane: String(raw.from_lane),
+    to_lane: String(raw.to_lane),
+    label: String(raw.label),
+    artifacts: Array.isArray(raw.artifacts)
+      ? raw.artifacts.map(String).filter(Boolean)
+      : undefined,
+  };
+}
 
 export type WorkspaceNode = {
   name: string;

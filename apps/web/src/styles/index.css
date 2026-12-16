@@ -222,3 +222,25 @@ body {
     animation: none;
   }
 }
+
+/* Sequence diagram */
+.sequence-row--pulse {
+  animation: sequence-pulse 2s ease-in-out infinite;
+}
+
+@keyframes sequence-pulse {
+  0%,
+  100% {
+    background-color: transparent;
+  }
+  50% {
+    background-color: rgba(31, 138, 112, 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sequence-row--pulse {
+    animation: none;
+    background-color: rgba(31, 138, 112, 0.06);
+  }
+}

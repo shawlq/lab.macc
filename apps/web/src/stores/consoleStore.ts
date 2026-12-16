@@ -17,7 +17,7 @@ export type Selection =
   | { kind: "round"; id: string }
   | null;
 
-type TabId = "overview" | "agents" | "workflow" | "workspace" | "events";
+type TabId = "progress" | "workspace";
 
 type State = {
   macs: MacInfo[];
@@ -30,12 +30,15 @@ type State = {
   filePreview: { path: string; text?: string; binary?: boolean; name: string } | null;
   selection: Selection;
   tab: TabId;
+  artifactModalPaths: string[] | null;
   loading: boolean;
   error: string | null;
   stats: Awaited<ReturnType<typeof api.stats>> | null;
 
   setTab: (tab: TabId) => void;
   setSelection: (sel: Selection) => void;
+  openArtifacts: (paths: string[]) => void;
+  closeArtifacts: () => void;
   refreshMacs: () => Promise<void>;
   refreshStats: () => Promise<void>;
   registerMac: (path: string) => Promise<void>;
@@ -64,13 +67,20 @@ export const useConsoleStore = create<State>((set, get) => ({
   workspaceTree: null,
   filePreview: null,
   selection: null,
-  tab: "overview",
+  tab: "progress",
+  artifactModalPaths: null,
   loading: false,
   error: null,
   stats: null,
 
   setTab: (tab) => set({ tab }),
   setSelection: (selection) => set({ selection }),
+  openArtifacts: (paths) => {
+    const cleaned = paths.map((p) => p.trim()).filter(Boolean);
+    if (!cleaned.length) return;
+    set({ artifactModalPaths: cleaned });
+  },
+  closeArtifacts: () => set({ artifactModalPaths: null }),
 
   refreshStats: async () => {
     const stats = await api.stats();
@@ -139,9 +149,10 @@ export const useConsoleStore = create<State>((set, get) => ({
       selectedMacId: macId,
       selectedSessionId: sessionId,
       selection: { kind: "cluster" },
-      tab: "overview",
+      tab: "progress",
       filePreview: null,
       workspaceTree: null,
+      artifactModalPaths: null,
     });
     try {
       const [snapshot, events] = await Promise.all([

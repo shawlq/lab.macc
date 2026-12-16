@@ -10,6 +10,7 @@ export function Inspector() {
     filePreview,
     selectedMacId,
     selectedSessionId,
+    openArtifacts,
   } = useConsoleStore();
 
   const content = useMemo(() => {
@@ -37,6 +38,13 @@ export function Inspector() {
             )}
           />
           <Field label="Tasks" value={String(snapshot.tasks.length)} />
+          {snapshot.deliverables_path && (
+            <ArtifactList
+              title="Deliverables"
+              items={[snapshot.deliverables_path]}
+              onOpen={openArtifacts}
+            />
+          )}
         </div>
       );
     }
@@ -76,8 +84,12 @@ export function Inspector() {
           <Field label="Provider" value={agent.model_provider || "—"} />
           <Field label="Runtime" value={agent.runtime || "—"} />
           <Field label="Last active" value={agent.last_active_at || "—"} />
-          <ArtifactList title="Inputs" items={agent.input_artifacts || []} />
-          <ArtifactList title="Outputs" items={agent.output_artifacts || []} />
+          <ArtifactList title="Inputs" items={agent.input_artifacts || []} onOpen={openArtifacts} />
+          <ArtifactList
+            title="Outputs"
+            items={agent.output_artifacts || []}
+            onOpen={openArtifacts}
+          />
         </div>
       );
     }
@@ -91,8 +103,10 @@ export function Inspector() {
           <Field label="Stage" value={task.stage || "—"} />
           <Field label="Round" value={String(task.round_id ?? "—")} />
           <Field label="Assignee" value={task.assignee_agent_id || "—"} />
+          <Field label="Team" value={task.assignee_team_id || "—"} />
           <Field label="Description" value={task.description || "—"} />
-          <ArtifactList title="Outputs" items={task.outputs || []} />
+          <ArtifactList title="Inputs" items={task.inputs || []} onOpen={openArtifacts} />
+          <ArtifactList title="Outputs" items={task.outputs || []} onOpen={openArtifacts} />
         </div>
       );
     }
@@ -102,14 +116,23 @@ export function Inspector() {
           <h3 className="font-semibold">{filePreview?.name || selection.path}</h3>
           <Field label="Path" value={selection.path} mono />
           {selectedMacId && selectedSessionId && (
-            <a
-              className="btn-ghost inline-flex"
-              href={api.downloadUrl(selectedMacId, selectedSessionId, selection.path)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Download
-            </a>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn-ghost text-xs"
+                onClick={() => openArtifacts([selection.path])}
+              >
+                Preview
+              </button>
+              <a
+                className="btn-ghost inline-flex text-xs"
+                href={api.downloadUrl(selectedMacId, selectedSessionId, selection.path)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Download
+              </a>
+            </div>
           )}
           {filePreview?.binary && <p className="text-ink-400">Binary file — download to view.</p>}
         </div>
@@ -129,7 +152,7 @@ export function Inspector() {
       );
     }
     return <Empty />;
-  }, [snapshot, selection, filePreview, selectedMacId, selectedSessionId]);
+  }, [snapshot, selection, filePreview, selectedMacId, selectedSessionId, openArtifacts]);
 
   const selLabel = selection?.kind
     ? selection.kind === "file"
@@ -163,15 +186,41 @@ function Field({ label, value, mono }: { label: string; value: string; mono?: bo
   );
 }
 
-function ArtifactList({ title, items }: { title: string; items: string[] }) {
+function ArtifactList({
+  title,
+  items,
+  onOpen,
+}: {
+  title: string;
+  items: string[];
+  onOpen: (paths: string[]) => void;
+}) {
   if (!items.length) return null;
   return (
     <div>
-      <div className="text-[11px] uppercase tracking-wider text-ink-500">{title}</div>
-      <ul className="mt-1 max-h-40 space-y-1 overflow-auto font-mono text-[11px] text-ink-300">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[11px] uppercase tracking-wider text-ink-500">{title}</div>
+        {items.length > 1 && (
+          <button
+            type="button"
+            className="text-[10px] text-accent hover:underline"
+            onClick={() => onOpen(items)}
+          >
+            Open all
+          </button>
+        )}
+      </div>
+      <ul className="mt-1 max-h-40 space-y-1 overflow-auto font-mono text-[11px]">
         {items.slice(0, 30).map((p) => (
-          <li key={p} className="truncate" title={p}>
-            {p}
+          <li key={p}>
+            <button
+              type="button"
+              className="block w-full truncate text-left text-accent hover:underline"
+              title={p}
+              onClick={() => onOpen([p])}
+            >
+              {p}
+            </button>
           </li>
         ))}
       </ul>
