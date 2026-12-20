@@ -12,7 +12,7 @@
 ## 快速启动
 
 ```bash
-cd laboratory/macc
+cd apps/laboratory/macc
 ./service.sh start    # API :8010 + Web :12005
 ./service.sh status
 ./service.sh stop
@@ -30,7 +30,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ../../packages/mac-protocol -e
 cd apps/web && npm install && npm run dev
 ```
 
-Board 已注册端口 `12005`（`board/config.json` → `../laboratory/macc`）。
+Board 已注册端口 `12005`（`board/config.json` → `../apps/laboratory/macc`）。
 
 ## 使用流程
 

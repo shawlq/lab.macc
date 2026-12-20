@@ -9,7 +9,7 @@ type Props = {
 };
 
 export function AddMacModal({ open, onClose, onSubmit }: Props) {
-  const [path, setPath] = useState("/home/atom/workdir/workboard/laboratory");
+  const [path, setPath] = useState("/home/atom/workdir/workboard/apps/laboratory");
   const [entries, setEntries] = useState<DirEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
