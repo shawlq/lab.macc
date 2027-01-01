@@ -12,16 +12,31 @@ LOG_FILE="$ROOT/service.log"
 
 mkdir -p "$ROOT/workspaces"
 
-start_api() {
+api_imports_ok() {
+  [[ -x "$API_DIR/.venv/bin/python" ]] && \
+    (cd "$API_DIR" && "$API_DIR/.venv/bin/python" -c "import mac_protocol, app") >/dev/null 2>&1
+}
+
+ensure_api_env() {
   if [[ ! -x "$API_DIR/.venv/bin/uvicorn" ]]; then
     echo "[macc] creating API venv…"
     python3 -m venv "$API_DIR/.venv"
     "$API_DIR/.venv/bin/pip" install -q --upgrade pip
+  fi
+  if ! api_imports_ok; then
+    echo "[macc] installing/repairing API deps…"
     "$API_DIR/.venv/bin/pip" install -q fastapi 'uvicorn[standard]' 'sqlalchemy[asyncio]' aiosqlite \
       pydantic pydantic-settings python-dotenv pyyaml sse-starlette httpx
     "$API_DIR/.venv/bin/pip" install -q -e "$ROOT/packages/mac-protocol"
     "$API_DIR/.venv/bin/pip" install -q -e "$API_DIR"
   fi
+  if ! api_imports_ok; then
+    echo "[macc] API deps still unavailable after install" >&2
+    exit 1
+  fi
+}
+
+start_api() {
   cd "$API_DIR"
   nohup "$API_DIR/.venv/bin/uvicorn" app.main:app --host 0.0.0.0 --port 8010 \
     >>"$LOG_FILE" 2>&1 &
@@ -45,6 +60,8 @@ is_listening() {
 }
 
 cmd_start() {
+  # Board start/stop always lands here. Repair a moved/broken venv before boot.
+  ensure_api_env
   if is_listening 8010; then
     echo "[macc] API already on :8010"
   else
@@ -58,13 +75,19 @@ cmd_start() {
     echo "[macc] Web started (pid $(cat "$WEB_PID_FILE"))"
   fi
   echo "$$" >"$PID_FILE"
-  # wait until web responds (board health check)
+  # wait until API and web respond (board health check uses web :12005)
   for _ in $(seq 1 60); do
-    if curl -sf "http://127.0.0.1:12005/" >/dev/null 2>&1; then
+    if curl -sf "http://127.0.0.1:8010/api/v1/health" >/dev/null 2>&1 \
+      && curl -sf "http://127.0.0.1:12005/" >/dev/null 2>&1; then
       exit 0
     fi
     sleep 0.5
   done
+  if ! curl -sf "http://127.0.0.1:8010/api/v1/health" >/dev/null 2>&1; then
+    echo "[macc] api not ready" >&2
+    tail -n 40 "$LOG_FILE" >&2 || true
+    exit 1
+  fi
   echo "[macc] web not ready" >&2
   exit 1
 }
@@ -91,8 +114,8 @@ cmd_status() {
   if is_listening 12005; then web_up=1; fi
   echo -n "api:8010 "; [[ $api_up -eq 1 ]] && echo up || echo down
   echo -n "web:12005 "; [[ $web_up -eq 1 ]] && echo up || echo down
-  # 以 Board 注册端口 web:12005 为准；两边都 down 才算 stopped
-  if [[ $web_up -eq 1 ]]; then
+  # Board 探活只打 web:12005。API 挂了也必须报 stopped，否则面板会显示 running，Start 被禁用。
+  if [[ $api_up -eq 1 && $web_up -eq 1 ]]; then
     return 0
   fi
   echo "MACC: stopped"

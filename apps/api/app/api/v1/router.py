@@ -138,6 +138,8 @@ async def list_sessions(mac_id: str, db: AsyncSession = Depends(get_db)) -> list
         return sessions
     except KeyError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
     except AdapterError as e:
         raise _http_from_adapter(e) from e
 
